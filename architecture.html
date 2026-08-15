@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="SAP S/4HANA to AWS Data Lakehouse — the proposed solution architecture, at a presentation level and in full technical detail.">
+<title>3 · The Architecture — SAP S/4HANA to AWS Lakehouse</title>
+<style>
+/* ============================================================
+   AGM · SAP → AWS LAKEHOUSE — ARCHITECTURE BOARD
+   Deliberate single visual world: navy on white, for projection.
+   Palette is the suite's, re-grounded on the client's navy #0B2341.
+   ============================================================ */
+:root{
+  --navy:      #0B2341;   /* client-specified primary */
+  --navy-2:    #16345B;   /* lifted navy for depth on tiles */
+  --paper:     #FFFFFF;   /* slide ground */
+  --stage:     #EDF1F7;   /* faint navy-tinted stage behind slides */
+  --panel:     #F5F8FC;   /* band fill */
+  --panel-2:   #E9F0F8;
+  --ink:       #0B2341;
+  --ink-2:     #43556E;
+  --ink-3:     #6E7F96;
+  --rule:      #D5E0EE;
+  --rule-2:    #B7C7DC;
+  --accent:    #1D66B3;   /* flow / emphasis, used sparingly */
+  --accent-2:  #E7F0FA;
+
+  --bronze:    #9A6A34;
+  --silver:    #64748B;
+  --gold:      #B08918;
+
+  --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; padding: 0; }
+body{
+  font-family: var(--sans);
+  background: var(--stage);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.6;
+}
+h1,h2,h3,h4,h5,p{ margin: 0; }
+
+.deck{ max-width: 1320px; margin: 0 auto; padding: 46px 26px 90px; }
+
+/* ---- deck header ---- */
+.deck-head{ margin: 0 0 34px; }
+.deck-kicker{
+  font-family: var(--mono); font-size: 12.5px; letter-spacing: .2em;
+  text-transform: uppercase; color: var(--accent); margin: 0 0 14px;
+}
+.deck-head h1{
+  font-size: clamp(28px, 4.4vw, 46px); line-height: 1.05;
+  letter-spacing: -.03em; font-weight: 700; max-width: 20ch; text-wrap: balance;
+}
+.deck-head p{
+  margin: 16px 0 0; font-size: 18px; line-height: 1.55;
+  color: var(--ink-2); max-width: 62ch;
+}
+
+/* ============================================================
+   SLIDE FRAME
+   ============================================================ */
+.slide{
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
+  border-radius: 16px;
+  box-shadow: 0 1px 0 rgba(11,35,65,.04), 0 18px 40px -28px rgba(11,35,65,.45);
+  padding: 40px 44px 46px;
+  margin: 0 0 34px;
+}
+.slide-head{
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 20px; flex-wrap: wrap;
+  padding-bottom: 22px; margin-bottom: 34px;
+  border-bottom: 2px solid var(--navy);
+}
+.slide-eyebrow{
+  font-family: var(--mono); font-size: 12px; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--accent); margin: 0 0 10px;
+}
+.slide-head h2{ font-size: clamp(22px, 2.8vw, 31px); line-height: 1.1; letter-spacing: -.022em; font-weight: 700; }
+.slide-head .lead{ margin: 12px 0 0; font-size: 16px; color: var(--ink-2); max-width: 74ch; line-height: 1.5; }
+.region-tag{
+  flex: 0 0 auto; align-self: flex-start;
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em;
+  color: var(--ink-3); text-align: right; line-height: 1.6;
+  padding: 8px 14px; border: 1px solid var(--rule); border-radius: 999px; white-space: nowrap;
+}
+
+/* ============================================================
+   ICONS — one uniform outline set, navy or white per ground
+   ============================================================ */
+svg.ico{
+  fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+  width: 26px; height: 26px; display: block;
+}
+
+/* ---- service tile (AWS-style: glyph badge + label) ---- */
+.tile{
+  display: flex; align-items: center; gap: 13px;
+  background: var(--paper); border: 1px solid var(--rule);
+  border-radius: 11px; padding: 13px 15px; min-width: 0;
+}
+.badge{
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px;
+  background: var(--navy); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+.tile .t-txt{ min-width: 0; }
+.tile .t-name{ font-size: 15.5px; font-weight: 650; letter-spacing: -.01em; color: var(--ink); line-height: 1.2; }
+.tile .t-sub{ font-family: var(--mono); font-size: 11px; color: var(--ink-3); margin-top: 3px; line-height: 1.35; }
+
+/* external-source variant: outline badge */
+.tile.src .badge{ background: var(--accent-2); color: var(--navy); border: 1px solid var(--rule-2); }
+.tile.hero{ border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.tile.hero .badge{ background: var(--navy); color:#fff; }
+
+/* ============================================================
+   MAIN BOARD — the four-step journey
+   ============================================================ */
+.stage-band{ margin: 0; }
+.band-cap{
+  display: flex; align-items: center; gap: 12px; margin: 0 0 15px;
+}
+.band-no{
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px;
+  background: var(--navy); color: #fff; font-family: var(--mono);
+  font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+}
+.band-cap h3{ font-size: 17px; font-weight: 700; letter-spacing: .01em; }
+.band-cap span{ font-size: 14px; color: var(--ink-3); font-weight: 500; }
+
+.tiles{ display: grid; gap: 14px; }
+.tiles.c4{ grid-template-columns: repeat(4, 1fr); }
+.tiles.c3{ grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 860px){ .tiles.c4{ grid-template-columns: repeat(2,1fr);} .tiles.c3{ grid-template-columns: 1fr;} }
+
+/* vertical connector between bands */
+.connect{
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  padding: 16px 0;
+}
+.connect::before, .connect::after{
+  content: ""; height: 1px; flex: 0 0 40px; background: var(--rule-2);
+}
+.connect .pill{
+  display: inline-flex; align-items: center; gap: 9px;
+  font-family: var(--mono); font-size: 12px; letter-spacing: .04em;
+  color: var(--accent); background: var(--accent-2);
+  border-radius: 999px; padding: 7px 15px;
+}
+.connect .pill svg{ width: 15px; height: 15px; }
+
+/* the lakehouse — the centerpiece band */
+.lake{
+  background: var(--panel);
+  border: 1.5px solid var(--navy);
+  border-radius: 14px;
+  padding: 22px 22px 20px;
+}
+.lake-top{
+  display: flex; align-items: center; gap: 12px; margin: 0 0 18px;
+}
+.lake-top .badge{ width: 40px; height: 40px; }
+.lake-top h3{ font-size: 18px; font-weight: 700; }
+.lake-top .sub{ font-size: 14px; color: var(--ink-3); }
+.zones{
+  display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap;
+}
+.zone{
+  flex: 1 1 220px; min-width: 200px;
+  background: var(--paper); border: 1px solid var(--rule);
+  border-top: 4px solid var(--z, var(--rule-2));
+  border-radius: 10px; padding: 16px 17px;
+}
+.zone h4{
+  display: flex; align-items: center; gap: 9px;
+  font-size: 15px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--z, var(--ink)); margin: 0 0 8px;
+}
+.zone h4 svg{ width: 18px; height: 18px; }
+.zone p{ font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.zone em{ font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--ink-3); display: block; margin-top: 8px; }
+.z-b{ --z: var(--bronze); }
+.z-s{ --z: var(--silver); }
+.z-g{ --z: var(--gold); }
+.zone-arrow{ flex: 0 0 auto; align-self: center; color: var(--rule-2); display: flex; }
+.zone-arrow svg{ width: 22px; height: 22px; }
+@media (max-width: 720px){ .zone-arrow{ transform: rotate(90deg); } }
+
+.lake-foot{
+  margin-top: 16px; padding-top: 15px; border-top: 1px dashed var(--rule-2);
+  display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center;
+}
+.lake-foot .fl{ font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px; }
+.mini{
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink);
+  background: var(--paper); border: 1px solid var(--rule);
+  border-radius: 8px; padding: 6px 11px;
+}
+.mini svg{ width: 15px; height: 15px; color: var(--navy); }
+
+/* foundation bar (security / governance) */
+.foundation{
+  margin-top: 26px; border: 1px solid var(--rule); border-radius: 12px;
+  background: linear-gradient(0deg, var(--panel), var(--panel));
+  padding: 18px 20px;
+}
+.foundation .f-cap{
+  display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+  font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--navy);
+}
+.foundation .f-cap svg{ width: 17px; height: 17px; color: var(--navy); }
+.chips{ display: flex; flex-wrap: wrap; gap: 9px; }
+.chip{
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 600; color: var(--ink);
+  background: var(--paper); border: 1px solid var(--rule);
+  border-radius: 8px; padding: 8px 12px;
+}
+.chip svg{ width: 16px; height: 16px; color: var(--navy); }
+
+.thesis{
+  margin-top: 26px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  font-size: 15px; color: var(--ink-2);
+  background: var(--accent-2); border-radius: 10px; padding: 16px 20px;
+}
+.thesis b{ color: var(--navy); }
+.thesis .seq{ font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: .02em; }
+
+/* ============================================================
+   APPENDIX BOARD — detailed SVG
+   ============================================================ */
+.svg-wrap{ overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+.svg-wrap svg.diagram{ display: block; width: 100%; min-width: 1080px; height: auto; }
+.legend{
+  display: flex; flex-wrap: wrap; gap: 22px; margin-top: 20px;
+  font-size: 13.5px; color: var(--ink-2);
+}
+.legend span{ display: inline-flex; align-items: center; gap: 10px; }
+.legend .k{ width: 34px; height: 0; border-top-width: 2.4px; border-top-style: solid; }
+.legend .k.solid{ border-color: var(--navy); }
+.legend .k.dash{ border-color: var(--accent); border-top-style: dashed; }
+.legend .sw{ width: 15px; height: 15px; border-radius: 4px; }
+
+.appendix-note{
+  margin-top: 22px; border-left: 4px solid var(--accent); background: var(--panel);
+  border-radius: 0 10px 10px 0; padding: 18px 22px; max-width: 84ch;
+}
+.appendix-note h4{ font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+.appendix-note p{ font-size: 15px; color: var(--ink-2); line-height: 1.55; }
+
+.foot{
+  margin-top: 46px; padding-top: 22px; border-top: 2px solid var(--navy);
+  font-size: 13px; color: var(--ink-3); line-height: 1.7; max-width: 80ch;
+}
+
+@media print{
+  body{ background: #fff; }
+  .slide{ box-shadow: none; page-break-inside: avoid; }
+}
+@media (prefers-reduced-motion: reduce){ *{ animation: none !important; transition: none !important; } }
+</style>
+  <meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+
+<!-- ============================================================
+     ICON SYMBOL LIBRARY (uniform outline set)
+     ============================================================ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-sap" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6"/><path d="M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M3.5 14.5l1.8-4.6A2 2 0 0 1 7.2 8.6h9.6a2 2 0 0 1 1.9 1.3l1.8 4.6"/><rect x="3.5" y="14.5" width="17" height="3.2" rx="1.2"/><circle cx="7.5" cy="17.7" r="1.6"/><circle cx="16.5" cy="17.7" r="1.6"/></symbol>
+  <symbol id="i-crm" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="2.6"/><path d="M4.5 18.5a4.5 4.5 0 0 1 9 0"/><circle cx="16.7" cy="9.6" r="2"/><path d="M14.6 18.5a3.6 3.6 0 0 1 6.9-1.4"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="1.6"/><path d="M4.5 9h15M4.5 14.5h15M10 9v11.5M15 9v11.5"/></symbol>
+  <symbol id="i-appflow" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><rect x="15" y="9" width="4.5" height="6" rx="1.2"/><path d="M8 7.4c5 1 5.5 3 7 4.1M8 16.6c5-1 5.5-3 7-4.1"/></symbol>
+  <symbol id="i-dms" viewBox="0 0 24 24"><ellipse cx="7" cy="6.5" rx="3.5" ry="1.6"/><path d="M3.5 6.5v6.5c0 .9 1.6 1.6 3.5 1.6s3.5-.7 3.5-1.6V6.5"/><path d="M13 12h6.5m-2.6-2.6L19.5 12l-2.6 2.6"/></symbol>
+  <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M8.5 20V5m-3 3l3-3 3 3"/><path d="M15.5 4v15m3-3l-3 3-3-3"/></symbol>
+  <symbol id="i-s3" viewBox="0 0 24 24"><path d="M4.5 6h15l-1.4 13.4a1 1 0 0 1-1 .9H6.9a1 1 0 0 1-1-.9Z"/><path d="M4 6h16"/></symbol>
+  <symbol id="i-glue" viewBox="0 0 24 24"><path d="M12 3c.6 4.6 1.9 5.9 6.5 6.5-4.6.6-5.9 1.9-6.5 6.5-.6-4.6-1.9-5.9-6.5-6.5C10.1 8.9 11.4 7.6 12 3Z"/><path d="M18.5 15.5c.2 1.6.7 2.1 2.3 2.3-1.6.2-2.1.7-2.3 2.3-.2-1.6-.7-2.1-2.3-2.3 1.6-.2 2.1-.7 2.3-2.3Z"/></symbol>
+  <symbol id="i-athena" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l4.5 4.5"/></symbol>
+  <symbol id="i-quicksight" viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="5.5" y="12" width="3.2" height="6" rx=".6"/><rect x="10.4" y="8" width="3.2" height="10" rx=".6"/><rect x="15.3" y="4.5" width="3.2" height="13.5" rx=".6"/></symbol>
+  <symbol id="i-bedrock" viewBox="0 0 24 24"><path d="M10 3c.5 3.8 1.6 4.9 5.4 5.4-3.8.5-4.9 1.6-5.4 5.4-.5-3.8-1.6-4.9-5.4-5.4C8.4 7.9 9.5 6.8 10 3Z"/><path d="M17.5 13c.3 1.9.8 2.4 2.7 2.7-1.9.3-2.4.8-2.7 2.7-.3-1.9-.8-2.4-2.7-2.7 1.9-.3 2.4-.8 2.7-2.7Z"/></symbol>
+  <symbol id="i-stepfn" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 8v8M8 6.7c5-.6 8 1.4 8 4.9M8 17.3c5 .6 8-1.4 8-4.9"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-catalog" viewBox="0 0 24 24"><path d="M12 6a3 3 0 0 0-3-3H4.5v13H9a3 3 0 0 1 3 2"/><path d="M12 6a3 3 0 0 1 3-3h4.5v13H15a3 3 0 0 0-3 2"/><path d="M12 6v14"/></symbol>
+  <symbol id="i-dq" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8-7 9.5C8.5 19 5 16 5 11V6Z"/><path d="M8.8 11.8l2.2 2.2 4.2-4.6"/></symbol>
+  <symbol id="i-lakeformation" viewBox="0 0 24 24"><path d="M12 3.5l8 4-8 4-8-4Z"/><path d="M4 11.5l8 4 8-4"/><path d="M4 15.5l8 4 8-4"/></symbol>
+  <symbol id="i-recon" viewBox="0 0 24 24"><path d="M5 9h11m-3-3l3 3-3 3"/><path d="M19 15H8m3 3l-3-3 3-3"/></symbol>
+  <symbol id="i-cloudwatch" viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M4 16h1.6M18.4 16H20"/><path d="M12 16l4.2-4.2"/><circle cx="12" cy="16" r="1.3"/></symbol>
+  <symbol id="i-sns" viewBox="0 0 24 24"><path d="M7 16.5h10l-1.3-1.7v-3.9a3.7 3.7 0 0 0-7.4 0v3.9Z"/><path d="M10.4 19.2a1.8 1.8 0 0 0 3.2 0"/></symbol>
+  <symbol id="i-iam" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="2.6"/><circle cx="12" cy="10" r="2.4"/><path d="M8 17a4 4 0 0 1 8 0"/></symbol>
+  <symbol id="i-kms" viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="3.6"/><path d="M11 11l7.6 7.6m-2.6-.4l2 2m-.4-4.6l2 2"/></symbol>
+  <symbol id="i-secrets" viewBox="0 0 24 24"><rect x="5.5" y="10" width="13" height="9.5" rx="2.2"/><path d="M8.6 10V7.4a3.4 3.4 0 0 1 6.8 0V10"/><circle cx="12" cy="14.4" r="1.2"/></symbol>
+  <symbol id="i-vpce" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8-7 9.5C8.5 19 5 16 5 11V6Z"/><circle cx="12" cy="10.5" r="1.4"/><path d="M12 11.9l-2.4 3M12 11.9l2.4 3"/></symbol>
+  <symbol id="i-cloudtrail" viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="4.5" y="5.5" width="15" height="13" rx="1.6"/><path d="M4.5 10h15M9.5 5.5v13M14.5 5.5v13"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8-7 9.5C8.5 19 5 16 5 11V6Z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v15m-5-5l5 5 5-5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h15m-5-5l5 5-5 5"/></symbol>
+</svg>
+
+<div class="deck">
+
+  <header class="deck-head">
+    <p class="deck-kicker">Document 3 of 3 · The Architecture · AGM Egypt</p>
+    <h1>SAP&nbsp;S/4HANA to AWS Data&nbsp;Lakehouse</h1>
+    <p>The proposed platform at two altitudes: one board the room can absorb in ten seconds, and the full technical picture behind it for the questions that follow.</p>
+  </header>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 1 · MAIN — the centerpiece
+       ══════════════════════════════════════════════════════════ -->
+  <section class="slide" aria-label="Main solution architecture">
+    <div class="slide-head">
+      <div>
+        <p class="slide-eyebrow">Main · Solution architecture</p>
+        <h2>How AGM data flows, from source to decision</h2>
+        <p class="lead">Read top to bottom. SAP data is copied out, landed and refined through three governed zones, and served back to the business as trusted numbers and answers.</p>
+      </div>
+      <div class="region-tag">AWS eu-central-1<br>Account 913524945562</div>
+    </div>
+
+    <!-- 1 · SOURCES -->
+    <div class="stage-band">
+      <div class="band-cap"><span class="band-no">1</span><h3>Source systems</h3><span>— where the data lives today</span></div>
+      <div class="tiles c4">
+        <div class="tile src hero"><span class="badge"><svg class="ico"><use href="#i-sap"/></svg></span><div class="t-txt"><div class="t-name">SAP S/4HANA</div><div class="t-sub">invoices · finance · stock</div></div></div>
+        <div class="tile src"><span class="badge"><svg class="ico"><use href="#i-car"/></svg></span><div class="t-txt"><div class="t-name">Autoline</div><div class="t-sub">vehicle sales · workshop</div></div></div>
+        <div class="tile src"><span class="badge"><svg class="ico"><use href="#i-crm"/></svg></span><div class="t-txt"><div class="t-name">CRM / SaaS</div><div class="t-sub">leads · enquiries</div></div></div>
+        <div class="tile src"><span class="badge"><svg class="ico"><use href="#i-sheet"/></svg></span><div class="t-txt"><div class="t-name">Spreadsheets / SFTP</div><div class="t-sub">targets · budgets</div></div></div>
+      </div>
+    </div>
+
+    <div class="connect"><span class="pill"><svg class="ico"><use href="#i-down"/></svg> extract securely</span></div>
+
+    <!-- 2 · INGESTION -->
+    <div class="stage-band">
+      <div class="band-cap"><span class="band-no">2</span><h3>Data ingestion</h3><span>— first-party AWS connectors, no third-party licence</span></div>
+      <div class="tiles c3">
+        <div class="tile"><span class="badge"><svg class="ico"><use href="#i-appflow"/></svg></span><div class="t-txt"><div class="t-name">Amazon AppFlow</div><div class="t-sub">SAP OData · delta</div></div></div>
+        <div class="tile"><span class="badge"><svg class="ico"><use href="#i-dms"/></svg></span><div class="t-txt"><div class="t-name">AWS DMS</div><div class="t-sub">databases · catches deletes</div></div></div>
+        <div class="tile"><span class="badge"><svg class="ico"><use href="#i-transfer"/></svg></span><div class="t-txt"><div class="t-name">AWS Transfer Family</div><div class="t-sub">SFTP file drops</div></div></div>
+      </div>
+    </div>
+
+    <div class="connect"><span class="pill"><svg class="ico"><use href="#i-down"/></svg> land raw</span></div>
+
+    <!-- 3 · LAKEHOUSE (centerpiece) -->
+    <div class="lake">
+      <div class="lake-top">
+        <span class="badge"><svg class="ico"><use href="#i-s3"/></svg></span>
+        <div><h3>AWS Data Lakehouse — Amazon S3</h3><div class="sub">one store, three zones · each refines the last</div></div>
+      </div>
+
+      <div class="zones">
+        <div class="zone z-b">
+          <h4><svg class="ico"><use href="#i-s3"/></svg> Bronze</h4>
+          <p>Exactly as it arrived. Never edited — the audit trail you replay from.</p>
+          <em>raw · immutable · Parquet</em>
+        </div>
+        <div class="zone-arrow"><svg class="ico"><use href="#i-right"/></svg></div>
+        <div class="zone z-s">
+          <h4><svg class="ico"><use href="#i-table"/></svg> Silver</h4>
+          <p>Cleaned, typed, deduplicated. Inserts, updates and deletes merged in.</p>
+          <em>current truth · Apache Iceberg</em>
+        </div>
+        <div class="zone-arrow"><svg class="ico"><use href="#i-right"/></svg></div>
+        <div class="zone z-g">
+          <h4><svg class="ico"><use href="#i-quicksight"/></svg> Gold</h4>
+          <p>Business-ready star schema — facts and dimensions shaped for real questions.</p>
+          <em>trusted · Apache Iceberg</em>
+        </div>
+      </div>
+
+      <div class="lake-foot">
+        <span class="fl">Processed &amp; governed by</span>
+        <span class="mini"><svg class="ico"><use href="#i-glue"/></svg> AWS Glue (Spark)</span>
+        <span class="mini"><svg class="ico"><use href="#i-athena"/></svg> Athena SQL</span>
+        <span class="mini"><svg class="ico"><use href="#i-dq"/></svg> Data Quality gate</span>
+        <span class="mini"><svg class="ico"><use href="#i-catalog"/></svg> Glue Data Catalog</span>
+      </div>
+    </div>
+
+    <div class="connect"><span class="pill"><svg class="ico"><use href="#i-down"/></svg> serve trusted data</span></div>
+
+    <!-- 4 · ANALYTICS & AI -->
+    <div class="stage-band">
+      <div class="band-cap"><span class="band-no">4</span><h3>Analytics &amp; AI</h3><span>— how the business gets answers</span></div>
+      <div class="tiles c3">
+        <div class="tile"><span class="badge"><svg class="ico"><use href="#i-athena"/></svg></span><div class="t-txt"><div class="t-name">Amazon Athena</div><div class="t-sub">SQL · pay per query</div></div></div>
+        <div class="tile"><span class="badge"><svg class="ico"><use href="#i-quicksight"/></svg></span><div class="t-txt"><div class="t-name">Amazon QuickSight</div><div class="t-sub">dashboards · SPICE</div></div></div>
+        <div class="tile"><span class="badge"><svg class="ico"><use href="#i-bedrock"/></svg></span><div class="t-txt"><div class="t-name">Amazon Bedrock</div><div class="t-sub">ask in plain language · Gold only</div></div></div>
+      </div>
+    </div>
+
+    <!-- FOUNDATION -->
+    <div class="foundation">
+      <div class="f-cap"><svg class="ico"><use href="#i-shield"/></svg> Security &amp; governance — across every layer</div>
+      <div class="chips">
+        <span class="chip"><svg class="ico"><use href="#i-iam"/></svg> IAM</span>
+        <span class="chip"><svg class="ico"><use href="#i-kms"/></svg> KMS encryption</span>
+        <span class="chip"><svg class="ico"><use href="#i-lakeformation"/></svg> Lake Formation</span>
+        <span class="chip"><svg class="ico"><use href="#i-secrets"/></svg> Secrets Manager</span>
+        <span class="chip"><svg class="ico"><use href="#i-cloudwatch"/></svg> CloudWatch</span>
+        <span class="chip"><svg class="ico"><use href="#i-clock"/></svg> EventBridge + Step Functions · nightly 02:00</span>
+      </div>
+    </div>
+
+    <div class="thesis">
+      <span class="seq">SAP&nbsp;→&nbsp;Ingest&nbsp;→&nbsp;Lakehouse&nbsp;→&nbsp;Analytics&nbsp;&amp;&nbsp;AI</span>
+      <span><b>In one line:</b> SAP data comes in, AWS organises and prepares it, and the business consumes trusted data through analytics and AI.</span>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SLIDE 2 · APPENDIX — full technical architecture (SVG)
+       ══════════════════════════════════════════════════════════ -->
+  <section class="slide" aria-label="Detailed technical architecture">
+    <div class="slide-head">
+      <div>
+        <p class="slide-eyebrow">Appendix · Technical reference</p>
+        <h2>Full architecture, for the technical discussion</h2>
+        <p class="lead">The same journey, complete: orchestration control plane, the medallion pipeline with its data-quality gate, and the governance, monitoring and security layers that wrap it.</p>
+      </div>
+      <div class="region-tag">AWS eu-central-1<br>Solid = data flow · Dashed = control</div>
+    </div>
+
+    <div class="svg-wrap">
+      <svg class="diagram" viewBox="0 0 1680 1024" role="img" aria-label="Detailed SAP to AWS lakehouse architecture diagram">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10Z" fill="#0B2341"/>
+          </marker>
+          <marker id="arb" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 1.5L9 5L0 8.5" fill="none" stroke="#1D66B3" stroke-width="1.6"/>
+          </marker>
+        </defs>
+
+        <style>
+          .dg-cloud{ fill:none; stroke:#0B2341; stroke-width:2; }
+          .dg-cloud.ext{ stroke-dasharray:8 5; stroke-width:1.5; }
+          .dg-zone{ fill:none; stroke:#B7C7DC; stroke-width:1.4; }
+          .dg-zone-lbl{ font:600 13px var(--mono, monospace); fill:#0B2341; letter-spacing:.12em; }
+          .dg-cloud-lbl{ font:700 15px "Segoe UI",sans-serif; fill:#0B2341; }
+          .dg-box{ fill:#FFFFFF; stroke:#D5E0EE; stroke-width:1.3; }
+          .dg-navy{ fill:#0B2341; stroke:#0B2341; }
+          .dg-t{ font:600 14px "Segoe UI",sans-serif; fill:#0B2341; }
+          .dg-t-w{ font:700 14px "Segoe UI",sans-serif; fill:#FFFFFF; }
+          .dg-sub{ font:400 11px ui-monospace,monospace; fill:#6E7F96; }
+          .dg-sub-w{ font:400 10px ui-monospace,monospace; fill:#AEBFD6; }
+          .flow{ fill:none; stroke:#0B2341; stroke-width:2.6; marker-end:url(#ar); }
+          .ctrl{ fill:none; stroke:#1D66B3; stroke-width:1.5; stroke-dasharray:6 4; marker-end:url(#arb); }
+          .elbl{ font:600 10.5px ui-monospace,monospace; fill:#43556E; }
+          .elbl.c{ fill:#1D66B3; }
+          .ic-w{ stroke:#FFFFFF; }
+          .ic-n{ stroke:#0B2341; }
+        </style>
+
+        <!-- ===== AWS CLOUD CONTAINER ===== -->
+        <rect class="dg-cloud" x="286" y="80" width="1360" height="920" rx="18"/>
+        <text class="dg-cloud-lbl" x="308" y="108">AWS CLOUD · eu-central-1</text>
+
+        <!-- ===== ORCHESTRATION (control plane) ===== -->
+        <rect class="dg-zone" x="306" y="124" width="1320" height="86" rx="10"/>
+        <text class="dg-zone-lbl" x="320" y="146">ORCHESTRATION · CONTROL PLANE</text>
+        <!-- EventBridge -->
+        <g><rect class="dg-box" x="322" y="152" width="300" height="48" rx="9"/>
+          <svg class="ico ic-n" x="336" y="164" width="24" height="24"><use href="#i-clock"/></svg>
+          <text class="dg-t" x="368" y="174">Amazon EventBridge</text>
+          <text class="dg-sub" x="368" y="190">Scheduler · nightly 02:00</text></g>
+        <!-- Step Functions -->
+        <g><rect class="dg-box" x="700" y="152" width="700" height="48" rx="9"/>
+          <svg class="ico ic-n" x="714" y="164" width="24" height="24"><use href="#i-stepfn"/></svg>
+          <text class="dg-t" x="746" y="174">AWS Step Functions</text>
+          <text class="dg-sub" x="746" y="190">ingest · Glue · Athena · quality · reconcile · refresh</text></g>
+        <line class="flow" x1="622" y1="176" x2="700" y2="176"/>
+        <text class="elbl" x="636" y="169">trigger</text>
+
+        <!-- ===== EXTERNAL SOURCES (outside cloud) ===== -->
+        <rect class="dg-cloud ext" x="34" y="250" width="224" height="330" rx="12"/>
+        <text class="dg-zone-lbl" x="48" y="274">EXTERNAL DATA SOURCES</text>
+        <!-- SAP -->
+        <g><rect class="dg-box" x="48" y="290" width="196" height="52" rx="9" stroke="#0B2341" stroke-width="1.7"/>
+          <svg class="ico ic-n" x="62" y="303" width="24" height="24"><use href="#i-sap"/></svg>
+          <text class="dg-t" x="94" y="313">SAP S/4HANA</text><text class="dg-sub" x="94" y="329">billing · finance · stock</text></g>
+        <!-- CRM -->
+        <g><rect class="dg-box" x="48" y="354" width="196" height="52" rx="9"/>
+          <svg class="ico ic-n" x="62" y="367" width="24" height="24"><use href="#i-crm"/></svg>
+          <text class="dg-t" x="94" y="384">CRM / SaaS</text></g>
+        <!-- Autoline -->
+        <g><rect class="dg-box" x="48" y="418" width="196" height="52" rx="9"/>
+          <svg class="ico ic-n" x="62" y="431" width="24" height="24"><use href="#i-car"/></svg>
+          <text class="dg-t" x="94" y="448">Autoline</text></g>
+        <!-- Sheets -->
+        <g><rect class="dg-box" x="48" y="482" width="196" height="52" rx="9"/>
+          <svg class="ico ic-n" x="62" y="495" width="24" height="24"><use href="#i-sheet"/></svg>
+          <text class="dg-t" x="94" y="506">Spreadsheets</text><text class="dg-sub" x="94" y="522">SFTP file drops</text></g>
+
+        <!-- ===== INGESTION ===== -->
+        <rect class="dg-zone" x="306" y="250" width="224" height="330" rx="10"/>
+        <text class="dg-zone-lbl" x="320" y="274">INGESTION</text>
+        <g><rect class="dg-box" x="320" y="298" width="196" height="52" rx="9"/>
+          <svg class="ico ic-n" x="334" y="311" width="24" height="24"><use href="#i-appflow"/></svg>
+          <text class="dg-t" x="366" y="321">Amazon AppFlow</text><text class="dg-sub" x="366" y="337">SAP OData · delta</text></g>
+        <g><rect class="dg-box" x="320" y="372" width="196" height="52" rx="9"/>
+          <svg class="ico ic-n" x="334" y="385" width="24" height="24"><use href="#i-dms"/></svg>
+          <text class="dg-t" x="366" y="395">AWS DMS</text><text class="dg-sub" x="366" y="411">catches deletes</text></g>
+        <g><rect class="dg-box" x="320" y="446" width="196" height="52" rx="9"/>
+          <svg class="ico ic-n" x="334" y="459" width="24" height="24"><use href="#i-transfer"/></svg>
+          <text class="dg-t" x="366" y="469">AWS Transfer Family</text><text class="dg-sub" x="366" y="485">SFTP</text></g>
+
+        <!-- source -> ingestion (data flow) -->
+        <path class="flow" d="M244 316 H320"/>
+        <path class="flow" d="M244 380 C282 380 282 398 320 398"/>
+        <path class="flow" d="M244 444 C282 444 282 472 320 472"/>
+        <path class="flow" d="M244 508 C300 508 300 490 320 480"/>
+
+        <!-- ===== S3 DATA LAKE ===== -->
+        <rect class="dg-zone" x="560" y="250" width="880" height="330" rx="12" stroke="#0B2341" stroke-width="2.2"/>
+        <text class="dg-zone-lbl" x="576" y="274">AMAZON S3 — DATA LAKE  ·  MEDALLION</text>
+
+        <!-- Bronze -->
+        <g><rect class="dg-navy" x="578" y="300" width="150" height="188" rx="10"/>
+          <svg class="ico ic-w" x="596" y="316" width="26" height="26"><use href="#i-s3"/></svg>
+          <text class="dg-t-w" x="596" y="366">BRONZE</text>
+          <text class="dg-sub-w" x="596" y="388">raw</text>
+          <text class="dg-sub-w" x="596" y="404">immutable</text>
+          <text class="dg-sub-w" x="596" y="420">partitioned Parquet</text></g>
+        <!-- Glue -->
+        <g><rect class="dg-box" x="752" y="360" width="96" height="66" rx="9"/>
+          <svg class="ico ic-n" x="789" y="368" width="22" height="22"><use href="#i-glue"/></svg>
+          <text class="dg-t" x="800" y="404" text-anchor="middle" style="font-size:12px">AWS Glue</text>
+          <text class="dg-sub" x="800" y="418" text-anchor="middle">Spark</text></g>
+        <!-- Silver -->
+        <g><rect class="dg-navy" x="872" y="300" width="150" height="188" rx="10"/>
+          <svg class="ico ic-w" x="890" y="316" width="26" height="26"><use href="#i-table"/></svg>
+          <text class="dg-t-w" x="890" y="366">SILVER</text>
+          <text class="dg-sub-w" x="890" y="388">cleaned</text>
+          <text class="dg-sub-w" x="890" y="404">deduplicated</text>
+          <text class="dg-sub-w" x="890" y="420">insert / update / delete</text>
+          <text class="dg-sub-w" x="890" y="436">Apache Iceberg</text></g>
+        <!-- DQ gate (diamond) -->
+        <g><path class="dg-box" d="M1092 346 L1136 394 L1092 442 L1048 394 Z"/>
+          <text class="dg-t" x="1092" y="390" text-anchor="middle" style="font-size:11px">Data</text>
+          <text class="dg-t" x="1092" y="404" text-anchor="middle" style="font-size:11px">Quality gate</text></g>
+        <!-- Athena SQL -->
+        <g><rect class="dg-box" x="1158" y="360" width="96" height="66" rx="9"/>
+          <svg class="ico ic-n" x="1195" y="368" width="22" height="22"><use href="#i-athena"/></svg>
+          <text class="dg-t" x="1206" y="404" text-anchor="middle" style="font-size:12px">Athena</text>
+          <text class="dg-sub" x="1206" y="418" text-anchor="middle">SQL</text></g>
+        <!-- Gold -->
+        <g><rect class="dg-navy" x="1278" y="300" width="150" height="188" rx="10"/>
+          <svg class="ico ic-w" x="1296" y="316" width="26" height="26"><use href="#i-quicksight"/></svg>
+          <text class="dg-t-w" x="1296" y="366">GOLD</text>
+          <text class="dg-sub-w" x="1296" y="388">business-ready</text>
+          <text class="dg-sub-w" x="1296" y="404">star schema</text>
+          <text class="dg-sub-w" x="1296" y="420">facts &amp; dimensions</text>
+          <text class="dg-sub-w" x="1296" y="436">Apache Iceberg</text></g>
+
+        <!-- medallion data flow -->
+        <path class="flow" d="M728 394 H752"/>
+        <path class="flow" d="M848 394 H872"/>
+        <path class="flow" d="M1022 394 H1048"/>
+        <path class="flow" d="M1136 394 H1158"/><text class="elbl" x="1140" y="386" style="fill:#0B2341;font-weight:700">PASS</text>
+        <path class="flow" d="M1254 394 H1278"/>
+        <!-- ingestion -> bronze -->
+        <path class="flow" d="M516 340 C548 340 548 394 578 394"/>
+        <text class="elbl" x="524" y="333">land raw</text>
+
+        <!-- Iceberg housekeeping strip -->
+        <rect x="872" y="500" width="556" height="26" rx="6" fill="none" stroke="#B7C7DC" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <text class="dg-sub" x="884" y="517">Iceberg compaction · housekeeping (Silver &amp; Gold)</text>
+
+        <!-- DQ FAIL -> stop -->
+        <path class="ctrl" d="M1092 442 V520" stroke="#A5322C" marker-end="url(#arb)"/>
+        <g><rect x="1024" y="520" width="136" height="42" rx="8" fill="#FFFFFF" stroke="#A5322C" stroke-width="1.3" stroke-dasharray="5 4"/>
+          <text x="1092" y="538" text-anchor="middle" style="font:600 11px 'Segoe UI';fill:#A5322C">Stop pipeline</text>
+          <text x="1092" y="553" text-anchor="middle" style="font:600 11px 'Segoe UI';fill:#A5322C">+ alert</text></g>
+        <text class="elbl" x="1098" y="490" style="fill:#A5322C">FAIL</text>
+
+        <!-- ===== SERVING ===== -->
+        <rect class="dg-zone" x="1470" y="250" width="156" height="330" rx="10"/>
+        <text class="dg-zone-lbl" x="1484" y="274" style="font-size:11px">SERVING · AI</text>
+        <g><rect class="dg-box" x="1484" y="298" width="130" height="60" rx="9"/>
+          <svg class="ico ic-n" x="1496" y="314" width="22" height="22"><use href="#i-athena"/></svg>
+          <text class="dg-t" x="1524" y="324" style="font-size:12.5px">Athena</text><text class="dg-sub" x="1524" y="339">ad-hoc SQL</text></g>
+        <g><rect class="dg-box" x="1484" y="368" width="130" height="60" rx="9"/>
+          <svg class="ico ic-n" x="1496" y="384" width="22" height="22"><use href="#i-quicksight"/></svg>
+          <text class="dg-t" x="1524" y="394" style="font-size:12.5px">QuickSight</text><text class="dg-sub" x="1524" y="409">dashboards</text></g>
+        <g><rect class="dg-box" x="1484" y="438" width="130" height="60" rx="9"/>
+          <svg class="ico ic-n" x="1496" y="454" width="22" height="22"><use href="#i-bedrock"/></svg>
+          <text class="dg-t" x="1524" y="464" style="font-size:12.5px">Bedrock</text><text class="dg-sub" x="1524" y="479">NL · Gold only</text></g>
+        <!-- gold -> serving -->
+        <path class="flow" d="M1428 394 C1450 394 1450 328 1484 328"/>
+        <text class="elbl" x="1432" y="360" style="fill:#0B2341;font-weight:700">Gold</text>
+        <path class="flow" d="M1428 420 C1450 420 1450 398 1484 398"/>
+        <path class="flow" d="M1428 446 C1450 446 1450 468 1484 468"/>
+
+        <!-- Step Functions control arrows (dashed) -->
+        <path class="ctrl" d="M760 200 C740 226 560 226 430 250"/>
+        <text class="elbl c" x="600" y="232">ingest</text>
+        <path class="ctrl" d="M1000 200 V246"/>
+        <text class="elbl c" x="1006" y="232">run transforms · quality · reconcile</text>
+        <path class="ctrl" d="M1360 200 C1500 214 1548 226 1548 250"/>
+        <text class="elbl c" x="1420" y="232">refresh SPICE</text>
+
+        <!-- ===== GOVERNANCE ===== -->
+        <rect class="dg-zone" x="306" y="612" width="1320" height="112" rx="10"/>
+        <text class="dg-zone-lbl" x="320" y="634">METADATA · CATALOG · DATA QUALITY · GOVERNANCE</text>
+        <g><rect class="dg-box" x="322" y="648" width="300" height="60" rx="9"/>
+          <svg class="ico ic-n" x="336" y="664" width="24" height="24"><use href="#i-catalog"/></svg>
+          <text class="dg-t" x="368" y="674">Glue Data Catalog</text><text class="dg-sub" x="368" y="690">single table registry</text></g>
+        <g><rect class="dg-box" x="646" y="648" width="300" height="60" rx="9"/>
+          <svg class="ico ic-n" x="660" y="664" width="24" height="24"><use href="#i-dq"/></svg>
+          <text class="dg-t" x="692" y="674">Glue Data Quality</text><text class="dg-sub" x="692" y="690">validates the gate</text></g>
+        <g><rect class="dg-box" x="970" y="648" width="300" height="60" rx="9"/>
+          <svg class="ico ic-n" x="984" y="664" width="24" height="24"><use href="#i-lakeformation"/></svg>
+          <text class="dg-t" x="1016" y="674">AWS Lake Formation</text><text class="dg-sub" x="1016" y="690">fine-grained access</text></g>
+        <g><rect class="dg-box" x="1294" y="648" width="316" height="60" rx="9"/>
+          <svg class="ico ic-n" x="1308" y="664" width="24" height="24"><use href="#i-recon"/></svg>
+          <text class="dg-t" x="1340" y="674">Reconciliation</text><text class="dg-sub" x="1340" y="690">lake totals vs source</text></g>
+        <!-- governance -> lake (dashed up, terminating at the lake boundary) -->
+        <path class="ctrl" d="M472 648 C472 612 560 592 612 582"/>
+        <text class="elbl c" x="480" y="640">catalog tables</text>
+        <path class="ctrl" d="M796 648 C796 614 990 594 1092 584"/>
+        <text class="elbl c" x="804" y="640">validate gate</text>
+        <path class="ctrl" d="M1120 648 C1120 614 1300 594 1360 584"/>
+        <text class="elbl c" x="1128" y="640">govern access</text>
+
+        <!-- ===== MONITORING ===== -->
+        <rect class="dg-zone" x="306" y="748" width="1320" height="104" rx="10"/>
+        <text class="dg-zone-lbl" x="320" y="770">MONITORING &amp; OPERATIONS</text>
+        <g><rect class="dg-box" x="322" y="782" width="470" height="56" rx="9" stroke-dasharray="4 3"/>
+          <text class="dg-t" x="340" y="804">Alert types</text>
+          <text class="dg-sub" x="340" y="822">job failure · freshness · volume anomaly · reconciliation drift</text></g>
+        <g><rect class="dg-box" x="820" y="782" width="360" height="56" rx="9"/>
+          <svg class="ico ic-n" x="834" y="796" width="24" height="24"><use href="#i-cloudwatch"/></svg>
+          <text class="dg-t" x="866" y="815">Amazon CloudWatch</text></g>
+        <g><rect class="dg-box" x="1208" y="782" width="402" height="56" rx="9"/>
+          <svg class="ico ic-n" x="1222" y="796" width="24" height="24"><use href="#i-sns"/></svg>
+          <text class="dg-t" x="1254" y="808">Amazon SNS</text><text class="dg-sub" x="1254" y="824">email / chat to on-call</text></g>
+        <path class="flow" d="M1180 810 H1208"/><text class="elbl" x="1184" y="803">notify</text>
+        <!-- reconciliation drift -> SNS -->
+        <path class="ctrl" d="M1452 708 C1452 742 1430 760 1409 782"/>
+        <text class="elbl c" x="1458" y="752">drift alert</text>
+
+        <!-- ===== SECURITY ===== -->
+        <rect class="dg-zone" x="306" y="876" width="1320" height="104" rx="10"/>
+        <text class="dg-zone-lbl" x="320" y="898">SECURITY &amp; IDENTITY · CROSS-CUTTING ACROSS ALL LAYERS</text>
+        <g><rect class="dg-box" x="322" y="912" width="238" height="52" rx="9"/>
+          <svg class="ico ic-n" x="336" y="925" width="24" height="24"><use href="#i-iam"/></svg>
+          <text class="dg-t" x="368" y="943">AWS IAM</text></g>
+        <g><rect class="dg-box" x="574" y="912" width="238" height="52" rx="9"/>
+          <svg class="ico ic-n" x="588" y="925" width="24" height="24"><use href="#i-kms"/></svg>
+          <text class="dg-t" x="620" y="943">AWS KMS</text></g>
+        <g><rect class="dg-box" x="826" y="912" width="258" height="52" rx="9"/>
+          <svg class="ico ic-n" x="840" y="925" width="24" height="24"><use href="#i-secrets"/></svg>
+          <text class="dg-t" x="872" y="943">Secrets Manager</text></g>
+        <g><rect class="dg-box" x="1098" y="912" width="258" height="52" rx="9"/>
+          <svg class="ico ic-n" x="1112" y="925" width="24" height="24"><use href="#i-vpce"/></svg>
+          <text class="dg-t" x="1144" y="943">S3 VPC Endpoint</text></g>
+        <g><rect class="dg-box" x="1370" y="912" width="240" height="52" rx="9"/>
+          <svg class="ico ic-n" x="1384" y="925" width="24" height="24"><use href="#i-cloudtrail"/></svg>
+          <text class="dg-t" x="1416" y="943">AWS CloudTrail</text></g>
+        <path class="ctrl" d="M1230 876 V856"/>
+        <text class="elbl c" x="936" y="868">secure · encrypt · audit — across all layers</text>
+      </svg>
+    </div>
+
+    <div class="legend">
+      <span><i class="k solid"></i> Data flow</span>
+      <span><i class="k dash"></i> Control · governance · security · monitoring</span>
+      <span><i class="sw" style="background:#0B2341"></i> Managed AWS service</span>
+      <span><i class="sw" style="background:#fff;border:1.5px solid #0B2341"></i> External source</span>
+    </div>
+
+    <div class="appendix-note">
+      <h4>Reading the detail</h4>
+      <p>This is the main board with its plumbing shown. The three medallion zones are unchanged; what appears here is <strong>how</strong> data moves between them — the Glue and Athena jobs, the Data Quality gate that stops a bad load before it reaches Gold, and the reconciliation that proves lake totals match the source. Orchestration sits on top; governance, monitoring and security wrap underneath. Every box is a managed service, so there are no clusters to patch.</p>
+    </div>
+  </section>
+
+  <p class="foot">
+    AGM Egypt · Companion to <strong>1 · Getting Data Out of SAP</strong> and <strong>2 · The Build</strong>. Recommended route: ODP over OData on the existing S/4HANA licence. Region eu-central-1, account 913524945562. Architecture faithful to <code style="font-family:var(--mono);font-size:12px">agm-lakehouse-architecture3.drawio</code>, simplified for presentation.
+  </p>
+
+</div>
+</body>
+</html>
